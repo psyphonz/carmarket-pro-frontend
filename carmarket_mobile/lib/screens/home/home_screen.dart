@@ -1,7 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../providers/auth_provider.dart';
+import '../../providers/car_provider.dart';
+import '../../models/car.dart';
 import '../auth/login_screen.dart';
+import '../cars/car_detail_screen.dart';
+import '../cars/car_filter_screen.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -73,7 +77,9 @@ class HomeTab extends StatelessWidget {
           IconButton(
             icon: const Icon(Icons.notifications_outlined),
             onPressed: () {
-              // TODO: Navigate to notifications
+              ScaffoldMessenger.of(context).showSnackBar(
+                const SnackBar(content: Text('Notifications coming soon')),
+              );
             },
           ),
         ],
@@ -109,7 +115,9 @@ class HomeTab extends StatelessWidget {
                 ),
               ),
               onTap: () {
-                // TODO: Navigate to search/cars screen
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(content: Text('Search coming soon')),
+                );
               },
               readOnly: true,
             ),
@@ -131,7 +139,9 @@ class HomeTab extends StatelessWidget {
                     title: 'Browse Cars',
                     color: Colors.blue,
                     onTap: () {
-                      // TODO: Navigate to cars
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(content: Text('Navigate to Cars tab')),
+                      );
                     },
                   ),
                 ),
@@ -142,7 +152,9 @@ class HomeTab extends StatelessWidget {
                     title: 'Price Prediction',
                     color: Colors.orange,
                     onTap: () {
-                      // TODO: Navigate to prediction
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(content: Text('Navigate to Prediction tab')),
+                      );
                     },
                   ),
                 ),
@@ -157,7 +169,9 @@ class HomeTab extends StatelessWidget {
                     title: 'My Reservations',
                     color: Colors.green,
                     onTap: () {
-                      // TODO: Navigate to reservations
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(content: Text('Reservations coming soon')),
+                      );
                     },
                   ),
                 ),
@@ -168,7 +182,9 @@ class HomeTab extends StatelessWidget {
                     title: 'My Purchases',
                     color: Colors.purple,
                     onTap: () {
-                      // TODO: Navigate to purchases
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(content: Text('Purchases coming soon')),
+                      );
                     },
                   ),
                 ),
@@ -176,7 +192,7 @@ class HomeTab extends StatelessWidget {
             ),
             const SizedBox(height: 24),
             
-            // Featured cars section (placeholder)
+            // Featured cars section
             Text(
               'Featured Cars',
               style: Theme.of(context).textTheme.titleLarge?.copyWith(
@@ -248,121 +264,312 @@ class _QuickActionCard extends StatelessWidget {
   }
 }
 
-// Cars Tab (with mock data)
-class CarsTab extends StatelessWidget {
+// Cars Tab (with filters and search)
+class CarsTab extends StatefulWidget {
   const CarsTab({super.key});
 
   @override
+  State<CarsTab> createState() => _CarsTabState();
+}
+
+class _CarsTabState extends State<CarsTab> {
+  final TextEditingController _searchController = TextEditingController();
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final carProvider = context.watch<CarProvider>();
+    
     return Scaffold(
       appBar: AppBar(
         title: const Text('Browse Cars'),
         actions: [
-          IconButton(
-            icon: const Icon(Icons.filter_list),
-            onPressed: () {
-              ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(content: Text('Filter feature coming soon')),
-              );
-            },
+          // Filter badge
+          Stack(
+            children: [
+              IconButton(
+                icon: const Icon(Icons.filter_list),
+                onPressed: () {
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (_) => const CarFilterScreen(),
+                    ),
+                  );
+                },
+              ),
+              if (carProvider.hasActiveFilters)
+                Positioned(
+                  right: 8,
+                  top: 8,
+                  child: Container(
+                    padding: const EdgeInsets.all(4),
+                    decoration: const BoxDecoration(
+                      color: Colors.red,
+                      shape: BoxShape.circle,
+                    ),
+                    constraints: const BoxConstraints(
+                      minWidth: 8,
+                      minHeight: 8,
+                    ),
+                  ),
+                ),
+            ],
           ),
         ],
       ),
-      body: ListView.builder(
-        padding: const EdgeInsets.all(16),
-        itemCount: 5,
-        itemBuilder: (context, index) {
-          return Card(
-            margin: const EdgeInsets.only(bottom: 16),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                // Car image placeholder
-                Container(
-                  height: 200,
-                  decoration: BoxDecoration(
-                    color: Colors.grey[300],
-                    borderRadius: const BorderRadius.vertical(
-                      top: Radius.circular(12),
+      body: Column(
+        children: [
+          // Search bar
+          Padding(
+            padding: const EdgeInsets.all(16),
+            child: TextField(
+              controller: _searchController,
+              decoration: InputDecoration(
+                hintText: 'Search by brand or model...',
+                prefixIcon: const Icon(Icons.search),
+                suffixIcon: _searchController.text.isNotEmpty
+                    ? IconButton(
+                        icon: const Icon(Icons.clear),
+                        onPressed: () {
+                          _searchController.clear();
+                          carProvider.setSearchQuery('');
+                        },
+                      )
+                    : null,
+              ),
+              onChanged: (value) {
+                carProvider.setSearchQuery(value);
+              },
+            ),
+          ),
+          
+          // Active filters chips
+          if (carProvider.hasActiveFilters)
+            Container(
+              height: 50,
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              child: ListView(
+                scrollDirection: Axis.horizontal,
+                children: [
+                  if (carProvider.selectedBrand != null)
+                    _buildFilterChip(
+                      label: carProvider.selectedBrand!,
+                      onDeleted: () => carProvider.setBrandFilter(null),
                     ),
+                  if (carProvider.selectedFuelType != null)
+                    _buildFilterChip(
+                      label: carProvider.selectedFuelType!,
+                      onDeleted: () => carProvider.setFuelTypeFilter(null),
+                    ),
+                  if (carProvider.selectedTransmission != null)
+                    _buildFilterChip(
+                      label: carProvider.selectedTransmission!,
+                      onDeleted: () => carProvider.setTransmissionFilter(null),
+                    ),
+                  Chip(
+                    label: Text('${carProvider.cars.length} results'),
+                    backgroundColor: Theme.of(context).colorScheme.primaryContainer,
                   ),
-                  child: Center(
+                ],
+              ),
+            ),
+          
+          // Cars list
+          Expanded(
+            child: carProvider.isLoading
+                ? const Center(child: CircularProgressIndicator())
+                : carProvider.cars.isEmpty
+                    ? Center(
+                        child: Column(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Icon(
+                              Icons.search_off,
+                              size: 64,
+                              color: Colors.grey[400],
+                            ),
+                            const SizedBox(height: 16),
+                            Text(
+                              'No cars found',
+                              style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                                color: Colors.grey[600],
+                              ),
+                            ),
+                            const SizedBox(height: 8),
+                            Text(
+                              'Try adjusting your filters',
+                              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                                color: Colors.grey[500],
+                              ),
+                            ),
+                            const SizedBox(height: 24),
+                            ElevatedButton(
+                              onPressed: () => carProvider.resetFilters(),
+                              child: const Text('Reset Filters'),
+                            ),
+                          ],
+                        ),
+                      )
+                    : ListView.builder(
+                        padding: const EdgeInsets.all(16),
+                        itemCount: carProvider.cars.length,
+                        itemBuilder: (context, index) {
+                          final car = carProvider.cars[index];
+                          return _buildCarCard(context, car);
+                        },
+                      ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildFilterChip({
+    required String label,
+    required VoidCallback onDeleted,
+  }) {
+    return Padding(
+      padding: const EdgeInsets.only(right: 8),
+      child: Chip(
+        label: Text(label),
+        onDeleted: onDeleted,
+        deleteIcon: const Icon(Icons.close, size: 18),
+      ),
+    );
+  }
+
+  Widget _buildCarCard(BuildContext context, Car car) {
+    return Card(
+      margin: const EdgeInsets.only(bottom: 16),
+      child: InkWell(
+        onTap: () {
+          Navigator.push(
+            context,
+            MaterialPageRoute(
+              builder: (_) => CarDetailScreen(car: car),
+            ),
+          );
+        },
+        borderRadius: BorderRadius.circular(12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            // Car image placeholder
+            Container(
+              height: 200,
+              decoration: BoxDecoration(
+                color: Colors.grey[300],
+                borderRadius: const BorderRadius.vertical(
+                  top: Radius.circular(12),
+                ),
+              ),
+              child: Stack(
+                children: [
+                  Center(
                     child: Icon(
                       Icons.directions_car,
                       size: 64,
                       color: Colors.grey[600],
                     ),
                   ),
-                ),
-                Padding(
-                  padding: const EdgeInsets.all(16),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'Toyota Camry ${2020 + index}',
-                        style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                  // Status badge
+                  Positioned(
+                    top: 12,
+                    right: 12,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 6,
+                      ),
+                      decoration: BoxDecoration(
+                        color: car.isAvailable ? Colors.green : Colors.orange,
+                        borderRadius: BorderRadius.circular(20),
+                      ),
+                      child: Text(
+                        car.status.toUpperCase(),
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 12,
                           fontWeight: FontWeight.bold,
                         ),
                       ),
-                      const SizedBox(height: 8),
-                      Row(
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    car.displayName,
+                    style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Row(
+                    children: [
+                      Icon(Icons.local_gas_station, size: 16, color: Colors.grey[600]),
+                      const SizedBox(width: 4),
+                      Text(car.fuelType, style: TextStyle(color: Colors.grey[600])),
+                      const SizedBox(width: 16),
+                      Icon(Icons.speed, size: 16, color: Colors.grey[600]),
+                      const SizedBox(width: 4),
+                      Text('${car.mileage} km', style: TextStyle(color: Colors.grey[600])),
+                      const SizedBox(width: 16),
+                      Icon(Icons.settings, size: 16, color: Colors.grey[600]),
+                      const SizedBox(width: 4),
+                      Text(car.transmission, style: TextStyle(color: Colors.grey[600])),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Icon(Icons.local_gas_station, size: 16, color: Colors.grey[600]),
-                          const SizedBox(width: 4),
-                          Text('Gasoline', style: TextStyle(color: Colors.grey[600])),
-                          const SizedBox(width: 16),
-                          Icon(Icons.speed, size: 16, color: Colors.grey[600]),
-                          const SizedBox(width: 4),
-                          Text('${50000 + (index * 10000)} km', style: TextStyle(color: Colors.grey[600])),
+                          Text(
+                            '\${car.price.toStringAsFixed(0)}',
+                            style: Theme.of(context).textTheme.headlineSmall?.copyWith(
+                              color: Theme.of(context).colorScheme.primary,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                          if (car.rentalPricePerDay != null)
+                            Text(
+                              'or \${car.rentalPricePerDay!.toStringAsFixed(0)}/day',
+                              style: TextStyle(color: Colors.grey[600]),
+                            ),
                         ],
                       ),
-                      const SizedBox(height: 12),
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                '\${25000 + (index * 2000)}',
-                                style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                                  color: Theme.of(context).colorScheme.primary,
-                                  fontWeight: FontWeight.bold,
-                                ),
-                              ),
-                              Text(
-                                'or \${50 + (index * 5)}/day',
-                                style: TextStyle(color: Colors.grey[600]),
-                              ),
-                            ],
-                          ),
-                          ElevatedButton(
-                            onPressed: () {
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                const SnackBar(content: Text('Car details coming soon')),
-                              );
-                            },
-                            child: const Text('View Details'),
-                          ),
-                        ],
+                      ElevatedButton(
+                        onPressed: () {
+                          Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                              builder: (_) => CarDetailScreen(car: car),
+                            ),
+                          );
+                        },
+                        child: const Text('View Details'),
                       ),
                     ],
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
-          );
-        },
-      ),
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: () {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('Search filters coming soon')),
-          );
-        },
-        icon: const Icon(Icons.search),
-        label: const Text('Search'),
+          ],
+        ),
       ),
     );
   }
@@ -407,7 +614,7 @@ class _PredictionTabState extends State<PredictionTab> {
       if (mounted) {
         setState(() {
           _isLoading = false;
-          _predictedPrice = '\${(20000 + (int.tryParse(_yearController.text) ?? 2020) * 500).toString()}';
+          _predictedPrice = '\$${(20000 + (int.tryParse(_yearController.text) ?? 2020) * 500).toString()}';
         });
       }
     });

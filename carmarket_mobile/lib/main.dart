@@ -3,6 +3,8 @@ import 'package:provider/provider.dart';
 import 'config/theme.dart';
 import 'core/services/storage_service.dart';
 import 'providers/auth_provider.dart';
+import 'providers/car_provider.dart';
+import 'providers/reservation_provider.dart';
 import 'screens/auth/login_screen.dart';
 import 'screens/home/home_screen.dart';
 
@@ -23,7 +25,8 @@ class MyApp extends StatelessWidget {
     return MultiProvider(
       providers: [
         ChangeNotifierProvider(create: (_) => AuthProvider()),
-        // Add other providers here as we build them
+        ChangeNotifierProvider(create: (_) => CarProvider()),
+        ChangeNotifierProvider(create: (_) => ReservationProvider()),
       ],
       child: MaterialApp(
         title: 'CarMarket Pro',
