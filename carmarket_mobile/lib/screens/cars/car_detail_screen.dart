@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import '../../models/car.dart';
 import '../reservation/reservation_screen.dart';
+import '../purchase/purchase_screen.dart';
 
 class CarDetailScreen extends StatefulWidget {
   final Car car;
@@ -499,33 +500,10 @@ class _CarDetailScreenState extends State<CarDetailScreen> {
   }
 
   void _handleBuy() {
-    showDialog(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Purchase Car'),
-        content: Text(
-          'Do you want to proceed with purchasing ${widget.car.displayName}?\n\n'
-          'Price: \$${widget.car.price.toStringAsFixed(0)}',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('Cancel'),
-          ),
-          ElevatedButton(
-            onPressed: () {
-              Navigator.pop(context);
-              ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(
-                  content: Text('Purchase feature coming soon!'),
-                  backgroundColor: Colors.green,
-                ),
-              );
-              // TODO: Navigate to purchase/payment screen
-            },
-            child: const Text('Buy Now'),
-          ),
-        ],
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => PurchaseScreen(car: widget.car),
       ),
     );
   }

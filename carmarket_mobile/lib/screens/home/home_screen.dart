@@ -6,6 +6,8 @@ import '../../models/car.dart';
 import '../auth/login_screen.dart';
 import '../cars/car_detail_screen.dart';
 import '../cars/car_filter_screen.dart';
+import '../reservation/my_reservations_screen.dart';
+import '../purchase/my_purchases_screen.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -17,24 +19,26 @@ class HomeScreen extends StatefulWidget {
 class _HomeScreenState extends State<HomeScreen> {
   int _selectedIndex = 0;
 
-  final List<Widget> _screens = [
-    const HomeTab(),
-    const CarsTab(),
-    const PredictionTab(),
-    const ProfileTab(),
-  ];
+  void _navigateToTab(int index) {
+    setState(() {
+      _selectedIndex = index;
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
+    final List<Widget> screens = [
+      HomeTab(onNavigateToTab: _navigateToTab),
+      const CarsTab(),
+      const PredictionTab(),
+      const ProfileTab(),
+    ];
+
     return Scaffold(
-      body: _screens[_selectedIndex],
+      body: screens[_selectedIndex],
       bottomNavigationBar: NavigationBar(
         selectedIndex: _selectedIndex,
-        onDestinationSelected: (index) {
-          setState(() {
-            _selectedIndex = index;
-          });
-        },
+        onDestinationSelected: _navigateToTab,
         destinations: const [
           NavigationDestination(
             icon: Icon(Icons.home_outlined),
@@ -64,7 +68,9 @@ class _HomeScreenState extends State<HomeScreen> {
 
 // Home Tab
 class HomeTab extends StatelessWidget {
-  const HomeTab({super.key});
+  final Function(int) onNavigateToTab;
+  
+  const HomeTab({super.key, required this.onNavigateToTab});
 
   @override
   Widget build(BuildContext context) {
@@ -114,11 +120,7 @@ class HomeTab extends StatelessWidget {
                   borderRadius: BorderRadius.circular(12),
                 ),
               ),
-              onTap: () {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(content: Text('Search coming soon')),
-                );
-              },
+              onTap: () => onNavigateToTab(1), // Navigate to Cars tab
               readOnly: true,
             ),
             const SizedBox(height: 24),
@@ -138,11 +140,7 @@ class HomeTab extends StatelessWidget {
                     icon: Icons.directions_car,
                     title: 'Browse Cars',
                     color: Colors.blue,
-                    onTap: () {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(content: Text('Navigate to Cars tab')),
-                      );
-                    },
+                    onTap: () => onNavigateToTab(1), // Navigate to Cars tab
                   ),
                 ),
                 const SizedBox(width: 12),
@@ -151,11 +149,7 @@ class HomeTab extends StatelessWidget {
                     icon: Icons.analytics,
                     title: 'Price Prediction',
                     color: Colors.orange,
-                    onTap: () {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(content: Text('Navigate to Prediction tab')),
-                      );
-                    },
+                    onTap: () => onNavigateToTab(2), // Navigate to Prediction tab
                   ),
                 ),
               ],
@@ -169,8 +163,11 @@ class HomeTab extends StatelessWidget {
                     title: 'My Reservations',
                     color: Colors.green,
                     onTap: () {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(content: Text('Reservations coming soon')),
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (_) => const MyReservationsScreen(),
+                        ),
                       );
                     },
                   ),
@@ -806,8 +803,11 @@ class ProfileTab extends StatelessWidget {
             icon: Icons.calendar_today,
             title: 'My Reservations',
             onTap: () {
-              ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(content: Text('Reservations feature coming soon')),
+              Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (_) => const MyReservationsScreen(),
+                ),
               );
             },
           ),
@@ -815,8 +815,11 @@ class ProfileTab extends StatelessWidget {
             icon: Icons.receipt_long,
             title: 'Purchase History',
             onTap: () {
-              ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(content: Text('Purchase history coming soon')),
+              Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (_) => const MyPurchasesScreen(),
+                ),
               );
             },
           ),
