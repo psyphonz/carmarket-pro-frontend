@@ -4,12 +4,17 @@ import '../models/car.dart';
 import '../core/services/api_service.dart';
 import '../config/constants.dart';
 
+// Import will be handled by the app when provider is used with context
 class ReservationProvider with ChangeNotifier {
   final ApiService _apiService = ApiService();
   
   List<Reservation> _reservations = [];
   bool _isLoading = false;
   String? _error;
+
+  // Callback for notifications (set from app level)
+  Function(String, String)? onReservationCreated;
+  Function(String)? onReservationCancelled;
 
   List<Reservation> get reservations => _reservations;
   bool get isLoading => _isLoading;
@@ -61,6 +66,10 @@ class ReservationProvider with ChangeNotifier {
       _reservations.insert(0, reservation);
       _isLoading = false;
       notifyListeners();
+      
+      // Trigger notification callback
+      onReservationCreated?.call(car.displayName, reservation.id);
+      
       return true;
     } catch (e) {
       _error = e.toString();
@@ -129,6 +138,11 @@ class ReservationProvider with ChangeNotifier {
 
       _isLoading = false;
       notifyListeners();
+      
+      // Trigger notification callback
+      final cancelledReservation = _reservations.firstWhere((r) => r.id == reservationId);
+      onReservationCancelled?.call(cancelledReservation.car?.displayName ?? 'Car');
+      
       return true;
     } catch (e) {
       _error = e.toString();

@@ -12,6 +12,9 @@ class PurchaseProvider with ChangeNotifier {
   String? _error;
   Purchase? _currentPurchase;
 
+  // Callback for notifications
+  Function(String, String)? onPurchaseCompleted;
+
   List<Purchase> get purchases => _purchases;
   bool get isLoading => _isLoading;
   String? get error => _error;
@@ -64,6 +67,10 @@ class PurchaseProvider with ChangeNotifier {
         _purchases.insert(0, purchase);
         _isLoading = false;
         notifyListeners();
+        
+        // Trigger notification callback
+        onPurchaseCompleted?.call(car.displayName, purchase.id);
+        
         return true;
       } else {
         _error = 'Payment failed. Please try again.';

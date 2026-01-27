@@ -2,10 +2,12 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'config/theme.dart';
 import 'core/services/storage_service.dart';
+import 'core/services/notification_service.dart';
 import 'providers/auth_provider.dart';
 import 'providers/car_provider.dart';
 import 'providers/reservation_provider.dart';
 import 'providers/purchase_provider.dart';
+import 'providers/notification_provider.dart';
 import 'screens/auth/login_screen.dart';
 import 'screens/home/home_screen.dart';
 
@@ -14,6 +16,9 @@ void main() async {
   
   // Initialize storage
   await StorageService.init();
+  
+  // Initialize notifications
+  await NotificationService().initialize();
   
   runApp(const MyApp());
 }
@@ -27,8 +32,22 @@ class MyApp extends StatelessWidget {
       providers: [
         ChangeNotifierProvider(create: (_) => AuthProvider()),
         ChangeNotifierProvider(create: (_) => CarProvider()),
-        ChangeNotifierProvider(create: (_) => ReservationProvider()),
-        ChangeNotifierProvider(create: (_) => PurchaseProvider()),
+        ChangeNotifierProvider(create: (_) => NotificationProvider()),
+        ChangeNotifierProxyProvider<NotificationProvider, ReservationProvider>(
+          create: (_) => ReservationProvider(),
+          update: (_, notificationProvider, reservationProvider) {
+            reservationProvider!.onReservationCreated = notificationProvider.notifyReservationCreated;
+            reservationProvider.onReservationCancelled = notificationProvider.notifyReservationCancelled;
+            return reservationProvider;
+          },
+        ),
+        ChangeNotifierProxyProvider<NotificationProvider, PurchaseProvider>(
+          create: (_) => PurchaseProvider(),
+          update: (_, notificationProvider, purchaseProvider) {
+            purchaseProvider!.onPurchaseCompleted = notificationProvider.notifyPurchaseCompleted;
+            return purchaseProvider;
+          },
+        ),
       ],
       child: MaterialApp(
         title: 'CarMarket Pro',
