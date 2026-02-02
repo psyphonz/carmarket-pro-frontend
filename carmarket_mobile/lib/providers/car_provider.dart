@@ -1,7 +1,6 @@
 import 'package:flutter/foundation.dart';
 import '../models/car.dart';
 import '../core/services/api_service.dart';
-import '../config/constants.dart';
 import '../core/utils/mock_data.dart';
 
 class CarProvider with ChangeNotifier {

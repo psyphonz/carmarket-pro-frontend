@@ -2,7 +2,6 @@ import 'package:flutter/foundation.dart';
 import '../models/reservation.dart';
 import '../models/car.dart';
 import '../core/services/api_service.dart';
-import '../config/constants.dart';
 
 // Import will be handled by the app when provider is used with context
 class ReservationProvider with ChangeNotifier {

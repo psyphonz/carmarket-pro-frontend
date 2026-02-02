@@ -1,0 +1,30 @@
+apiVersion: v2
+name: carmarket
+description: A Helm chart for CarMarket Mobile Flutter web application
+
+# Chart type (application or library)
+type: application
+
+# This is the chart version. Increment for each chart change.
+version: 1.0.0
+
+# This is the version of the app being deployed (semantic versioning)
+appVersion: "1.0.0"
+
+# Keywords for searching
+keywords:
+  - flutter
+  - web
+  - carmarket
+  - mobile-app
+
+# Maintainer information
+maintainers:
+  - name: DevOps Team
+    email: devops@carmarket.example.com
+
+# Dependencies (none for this simple chart)
+# dependencies: []
+
+# Chart icon (optional)
+# icon: https://example.com/carmarket-icon.png

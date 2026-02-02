@@ -1,0 +1,131 @@
+# Default values for carmarket Helm chart.
+# This is a YAML-formatted file.
+# Declare variables to be passed into your templates.
+
+# Number of pod replicas
+replicaCount: 2
+
+# Docker image configuration
+image:
+  repository: localhost:5000/carmarket-mobile
+  pullPolicy: Always  # Always pull for local registry
+  tag: "latest"  # Overridden by Jenkins with build number
+
+# Image pull secrets (not needed for local registry without auth)
+imagePullSecrets: []
+
+# Override chart name
+nameOverride: ""
+fullnameOverride: ""
+
+# Service account configuration
+serviceAccount:
+  create: true
+  annotations: {}
+  name: ""
+
+# Pod annotations
+podAnnotations:
+  prometheus.io/scrape: "true"
+  prometheus.io/port: "80"
+  prometheus.io/path: "/"
+
+# Pod security context
+podSecurityContext:
+  runAsNonRoot: true
+  runAsUser: 101  # nginx user
+  fsGroup: 101
+
+# Container security context
+securityContext:
+  allowPrivilegeEscalation: false
+  readOnlyRootFilesystem: false  # nginx needs to write logs
+  capabilities:
+    drop:
+    - ALL
+
+# Service configuration
+service:
+  type: NodePort  # Use NodePort for Minikube
+  port: 80
+  targetPort: 80
+  nodePort: 30080  # Fixed port for easy access
+
+# Ingress configuration
+ingress:
+  enabled: false  # Disable for simple demo (use NodePort instead)
+  className: "nginx"
+  annotations: {}
+    # kubernetes.io/ingress.class: nginx
+    # kubernetes.io/tls-acme: "true"
+  hosts:
+    - host: carmarket.local
+      paths:
+        - path: /
+          pathType: Prefix
+  tls: []
+  #  - secretName: carmarket-tls
+  #    hosts:
+  #      - carmarket.local
+
+# Resource limits and requests
+resources:
+  limits:
+    cpu: 500m
+    memory: 256Mi
+  requests:
+    cpu: 100m
+    memory: 128Mi
+
+# Horizontal Pod Autoscaler (disabled for demo)
+autoscaling:
+  enabled: false
+  minReplicas: 2
+  maxReplicas: 10
+  targetCPUUtilizationPercentage: 80
+  # targetMemoryUtilizationPercentage: 80
+
+# Node selector for pod placement
+nodeSelector: {}
+
+# Tolerations for taints
+tolerations: []
+
+# Affinity rules
+affinity: {}
+
+# Liveness probe (checks if container is running)
+livenessProbe:
+  httpGet:
+    path: /
+    port: http
+  initialDelaySeconds: 10
+  periodSeconds: 10
+  timeoutSeconds: 3
+  failureThreshold: 3
+
+# Readiness probe (checks if container can serve traffic)
+readinessProbe:
+  httpGet:
+    path: /
+    port: http
+  initialDelaySeconds: 5
+  periodSeconds: 5
+  timeoutSeconds: 3
+  failureThreshold: 3
+
+# Environment variables (if needed)
+env: []
+  # - name: API_URL
+  #   value: "https://api.carmarket.com"
+
+# ConfigMap data (mounted as files)
+configMap: {}
+  # config.json: |
+  #   {
+  #     "apiUrl": "https://api.carmarket.com"
+  #   }
+
+# Secrets (base64 encoded)
+secrets: {}
+  # apiKey: "base64encodedkey"

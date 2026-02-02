@@ -1,0 +1,57 @@
+# .dockerignore - Exclude files from Docker build context
+# Reduces image size and build time
+
+# Git
+.git/
+.gitignore
+.gitattributes
+
+# CI/CD
+.github/
+.gitlab-ci.yml
+Jenkinsfile
+ansible/
+helm/
+
+# Build artifacts
+build/
+.dart_tool/
+.flutter-plugins
+.flutter-plugins-dependencies
+.packages
+.pub-cache/
+.pub/
+
+# IDE
+.vscode/
+.idea/
+*.iml
+*.ipr
+*.iws
+
+# Testing
+coverage/
+test/
+**/*_test.dart
+
+# Documentation
+README.md
+docs/
+*.md
+
+# Platform specific
+android/
+ios/
+linux/
+macos/
+windows/
+web/favicon.png
+web/icons/
+web/manifest.json
+
+# Misc
+*.log
+*.swp
+*.swo
+*~
+.DS_Store

@@ -6,7 +6,7 @@ class NotificationProvider with ChangeNotifier {
   final NotificationService _notificationService = NotificationService();
   
   List<app_models.AppNotification> _notifications = [];
-  bool _isLoading = false;
+  final bool _isLoading = false;
   int _unreadCount = 0;
 
   List<app_models.AppNotification> get notifications => _notifications;

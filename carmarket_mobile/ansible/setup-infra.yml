@@ -1,0 +1,293 @@
+---
+# Ansible Playbook: Setup Local CI/CD Infrastructure
+# Target: Local machine (Ubuntu/Debian)
+# Purpose: Install Docker, Minikube, Jenkins, Gitea, Helm
+
+- name: Setup Local CI/CD Infrastructure
+  hosts: localhost
+  become: true
+  vars:
+    # Docker registry port
+    registry_port: 5000
+    
+    # Jenkins port
+    jenkins_port: 8080
+    
+    # Gitea port
+    gitea_port: 3000
+    
+    # Minikube settings
+    minikube_cpus: 4
+    minikube_memory: 6144  # MB
+    
+    # Flutter version
+    flutter_channel: stable
+    flutter_version: latest
+    
+  tasks:
+    # ========================================
+    # SYSTEM PREREQUISITES
+    # ========================================
+    - name: Update apt cache
+      apt:
+        update_cache: yes
+        cache_valid_time: 3600
+      tags: [system]
+    
+    - name: Install system dependencies
+      apt:
+        name:
+          - apt-transport-https
+          - ca-certificates
+          - curl
+          - gnupg
+          - lsb-release
+          - git
+          - unzip
+          - wget
+        state: present
+      tags: [system]
+    
+    # ========================================
+    # DOCKER INSTALLATION
+    # ========================================
+    - name: Add Docker GPG key
+      apt_key:
+        url: https://download.docker.com/linux/ubuntu/gpg
+        state: present
+      tags: [docker]
+    
+    - name: Add Docker repository
+      apt_repository:
+        repo: "deb [arch=amd64] https://download.docker.com/linux/ubuntu {{ ansible_distribution_release }} stable"
+        state: present
+      tags: [docker]
+    
+    - name: Install Docker
+      apt:
+        name:
+          - docker-ce
+          - docker-ce-cli
+          - containerd.io
+          - docker-buildx-plugin
+          - docker-compose-plugin
+        state: present
+      tags: [docker]
+    
+    - name: Add user to docker group
+      user:
+        name: "{{ ansible_user_id }}"
+        groups: docker
+        append: yes
+      tags: [docker]
+    
+    - name: Start and enable Docker
+      systemd:
+        name: docker
+        state: started
+        enabled: yes
+      tags: [docker]
+    
+    # ========================================
+    # LOCAL DOCKER REGISTRY
+    # ========================================
+    - name: Run local Docker registry
+      docker_container:
+        name: registry
+        image: registry:2
+        state: started
+        restart_policy: unless-stopped
+        ports:
+          - "{{ registry_port }}:5000"
+        volumes:
+          - registry-data:/var/lib/registry
+      tags: [registry]
+    
+    # ========================================
+    # MINIKUBE INSTALLATION
+    # ========================================
+    - name: Download Minikube binary
+      get_url:
+        url: https://storage.googleapis.com/minikube/releases/latest/minikube-linux-amd64
+        dest: /usr/local/bin/minikube
+        mode: '0755'
+      tags: [minikube]
+    
+    - name: Start Minikube cluster
+      command: >
+        minikube start
+        --driver=docker
+        --cpus={{ minikube_cpus }}
+        --memory={{ minikube_memory }}
+        --insecure-registry="localhost:{{ registry_port }}"
+      become: no
+      tags: [minikube]
+      register: minikube_start
+      changed_when: "'Done!' in minikube_start.stdout"
+      failed_when: minikube_start.rc != 0 and 'already running' not in minikube_start.stderr
+    
+    # ========================================
+    # KUBECTL INSTALLATION
+    # ========================================
+    - name: Download kubectl binary
+      get_url:
+        url: "https://dl.k8s.io/release/{{ lookup('url', 'https://dl.k8s.io/release/stable.txt') }}/bin/linux/amd64/kubectl"
+        dest: /usr/local/bin/kubectl
+        mode: '0755'
+      tags: [kubectl]
+    
+    # ========================================
+    # HELM INSTALLATION
+    # ========================================
+    - name: Download Helm installer
+      get_url:
+        url: https://raw.githubusercontent.com/helm/helm/main/scripts/get-helm-3
+        dest: /tmp/get_helm.sh
+        mode: '0755'
+      tags: [helm]
+    
+    - name: Install Helm
+      command: /tmp/get_helm.sh
+      args:
+        creates: /usr/local/bin/helm
+      tags: [helm]
+    
+    # ========================================
+    # JENKINS INSTALLATION (Docker)
+    # ========================================
+    - name: Create Jenkins data volume
+      docker_volume:
+        name: jenkins-data
+      tags: [jenkins]
+    
+    - name: Run Jenkins container
+      docker_container:
+        name: jenkins
+        image: jenkins/jenkins:lts
+        state: started
+        restart_policy: unless-stopped
+        ports:
+          - "{{ jenkins_port }}:8080"
+          - "50000:50000"
+        volumes:
+          - jenkins-data:/var/jenkins_home
+          - /var/run/docker.sock:/var/run/docker.sock
+        env:
+          JAVA_OPTS: "-Djenkins.install.runSetupWizard=false"
+      tags: [jenkins]
+    
+    - name: Wait for Jenkins to start
+      wait_for:
+        port: "{{ jenkins_port }}"
+        delay: 10
+        timeout: 120
+      tags: [jenkins]
+    
+    # ========================================
+    # GITEA INSTALLATION (Docker)
+    # ========================================
+    - name: Create Gitea network
+      docker_network:
+        name: gitea
+      tags: [gitea]
+    
+    - name: Run Gitea database
+      docker_container:
+        name: gitea-db
+        image: postgres:14-alpine
+        state: started
+        restart_policy: unless-stopped
+        networks:
+          - name: gitea
+        env:
+          POSTGRES_USER: gitea
+          POSTGRES_PASSWORD: gitea
+          POSTGRES_DB: gitea
+        volumes:
+          - gitea-db:/var/lib/postgresql/data
+      tags: [gitea]
+    
+    - name: Run Gitea server
+      docker_container:
+        name: gitea
+        image: gitea/gitea:latest
+        state: started
+        restart_policy: unless-stopped
+        ports:
+          - "{{ gitea_port }}:3000"
+          - "2222:22"
+        networks:
+          - name: gitea
+        env:
+          GITEA__database__DB_TYPE: postgres
+          GITEA__database__HOST: gitea-db:5432
+          GITEA__database__NAME: gitea
+          GITEA__database__USER: gitea
+          GITEA__database__PASSWD: gitea
+        volumes:
+          - gitea-data:/data
+          - /etc/timezone:/etc/timezone:ro
+          - /etc/localtime:/etc/localtime:ro
+      tags: [gitea]
+    
+    # ========================================
+    # FLUTTER SDK INSTALLATION
+    # ========================================
+    - name: Clone Flutter repository
+      git:
+        repo: https://github.com/flutter/flutter.git
+        dest: /opt/flutter
+        version: "{{ flutter_channel }}"
+        depth: 1
+      tags: [flutter]
+    
+    - name: Add Flutter to PATH
+      lineinfile:
+        path: /etc/environment
+        line: 'PATH="/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:/opt/flutter/bin"'
+        state: present
+      tags: [flutter]
+    
+    - name: Precache Flutter web
+      command: /opt/flutter/bin/flutter precache --web
+      args:
+        creates: /opt/flutter/bin/cache/flutter_web_sdk
+      tags: [flutter]
+    
+    # ========================================
+    # POST-INSTALLATION VALIDATION
+    # ========================================
+    - name: Verify installations
+      command: "{{ item }}"
+      loop:
+        - docker --version
+        - minikube version
+        - kubectl version --client
+        - helm version
+        - /opt/flutter/bin/flutter --version
+      register: version_check
+      changed_when: false
+      tags: [verify]
+    
+    - name: Display installation summary
+      debug:
+        msg:
+          - "✅ Infrastructure setup complete!"
+          - "Docker Registry: http://localhost:{{ registry_port }}"
+          - "Jenkins: http://localhost:{{ jenkins_port }}"
+          - "Gitea: http://localhost:{{ gitea_port }}"
+          - "Minikube: running with {{ minikube_cpus }} CPUs, {{ minikube_memory }}MB RAM"
+          - ""
+          - "Next steps:"
+          - "1. Configure Jenkins at http://localhost:{{ jenkins_port }}"
+          - "2. Setup Gitea repository at http://localhost:{{ gitea_port }}"
+          - "3. Create Jenkins pipeline pointing to Gitea repo"
+      tags: [verify]
+
+# ========================================
+# HANDLERS
+# ========================================
+handlers:
+  - name: Reload systemd
+    systemd:
+      daemon_reload: yes

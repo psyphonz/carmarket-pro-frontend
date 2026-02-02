@@ -189,7 +189,7 @@ class _CarFilterScreenState extends State<CarFilterScreen> {
     required Function(String?) onChanged,
   }) {
     return DropdownButtonFormField<String>(
-      value: value,
+      initialValue: value,
       decoration: InputDecoration(
         hintText: hint,
         filled: true,

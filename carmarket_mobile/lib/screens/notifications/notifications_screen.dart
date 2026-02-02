@@ -11,12 +11,14 @@ class NotificationsScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final notificationProvider = context.watch<NotificationProvider>();
     final notifications = notificationProvider.notifications;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
 
     return Scaffold(
       appBar: AppBar(
         title: const Text('Notifications'),
         actions: [
           if (notifications.isNotEmpty) ...[
+            // Mark all as read button - properly themed
             TextButton(
               onPressed: () {
                 notificationProvider.markAllAsRead();
@@ -27,12 +29,19 @@ class NotificationsScreen extends StatelessWidget {
                   ),
                 );
               },
-              child: const Text(
+              child: Text(
                 'Mark all read',
-                style: TextStyle(color: Colors.white),
+                style: TextStyle(
+                  color: isDark ? Colors.white : Theme.of(context).colorScheme.primary,
+                  fontWeight: FontWeight.w600,
+                ),
               ),
             ),
             PopupMenuButton<String>(
+              icon: Icon(
+                Icons.more_vert,
+                color: isDark ? Colors.white : Colors.black87,
+              ),
               onSelected: (value) {
                 if (value == 'clear') {
                   _showClearDialog(context, notificationProvider);
@@ -55,7 +64,7 @@ class NotificationsScreen extends StatelessWidget {
         ],
       ),
       body: notifications.isEmpty
-          ? _buildEmptyState()
+          ? _buildEmptyState(isDark)
           : ListView.builder(
               padding: const EdgeInsets.all(16),
               itemCount: notifications.length,
@@ -64,13 +73,14 @@ class NotificationsScreen extends StatelessWidget {
                   context,
                   notifications[index],
                   notificationProvider,
+                  isDark,
                 );
               },
             ),
     );
   }
 
-  Widget _buildEmptyState() {
+  Widget _buildEmptyState(bool isDark) {
     return Center(
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
@@ -78,7 +88,7 @@ class NotificationsScreen extends StatelessWidget {
           Icon(
             Icons.notifications_none,
             size: 80,
-            color: Colors.grey[400],
+            color: isDark ? Colors.grey[600] : Colors.grey[400],
           ),
           const SizedBox(height: 16),
           Text(
@@ -86,14 +96,14 @@ class NotificationsScreen extends StatelessWidget {
             style: TextStyle(
               fontSize: 20,
               fontWeight: FontWeight.bold,
-              color: Colors.grey[600],
+              color: isDark ? Colors.grey[400] : Colors.grey[600],
             ),
           ),
           const SizedBox(height: 8),
           Text(
             'You\'re all caught up!',
             style: TextStyle(
-              color: Colors.grey[500],
+              color: isDark ? Colors.grey[500] : Colors.grey[500],
             ),
           ),
         ],
@@ -105,6 +115,7 @@ class NotificationsScreen extends StatelessWidget {
     BuildContext context,
     app_models.AppNotification notification,
     NotificationProvider provider,
+    bool isDark,
   ) {
     return Dismissible(
       key: Key(notification.id),
@@ -114,7 +125,7 @@ class NotificationsScreen extends StatelessWidget {
         padding: const EdgeInsets.only(right: 20),
         decoration: BoxDecoration(
           color: Colors.red,
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(16),
         ),
         child: const Icon(Icons.delete, color: Colors.white),
       ),
@@ -123,8 +134,10 @@ class NotificationsScreen extends StatelessWidget {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: const Text('Notification deleted'),
+            backgroundColor: isDark ? const Color(0xFF2A2A2A) : Colors.grey[800],
             action: SnackBarAction(
               label: 'Undo',
+              textColor: Theme.of(context).colorScheme.primary,
               onPressed: () {
                 // Note: In real app, you'd need to implement undo
               },
@@ -132,18 +145,36 @@ class NotificationsScreen extends StatelessWidget {
           ),
         );
       },
-      child: Card(
-        color: notification.isRead ? null : Colors.blue[50],
+      child: Container(
         margin: const EdgeInsets.only(bottom: 12),
+        decoration: BoxDecoration(
+          color: notification.isRead
+              ? (isDark ? const Color(0xFF1E1E1E) : Colors.white)
+              : (isDark 
+                  ? const Color(0xFF1E3A5F) // Dark blue tint for unread in dark mode
+                  : const Color(0xFFE3F2FD)), // Light blue tint for unread in light mode
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(
+            color: notification.isRead
+                ? (isDark ? Colors.grey[800]! : Colors.grey[200]!)
+                : Theme.of(context).colorScheme.primary.withOpacity(0.3),
+            width: 1,
+          ),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withOpacity(isDark ? 0.3 : 0.05),
+              blurRadius: 10,
+            ),
+          ],
+        ),
         child: InkWell(
           onTap: () {
             if (!notification.isRead) {
               provider.markAsRead(notification.id);
             }
-            // Navigate based on notification type
             _handleNotificationTap(context, notification);
           },
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(16),
           child: Padding(
             padding: const EdgeInsets.all(16),
             child: Row(
@@ -151,10 +182,9 @@ class NotificationsScreen extends StatelessWidget {
               children: [
                 // Icon based on type
                 Container(
-                  padding: const EdgeInsets.all(8),
+                  padding: const EdgeInsets.all(10),
                   decoration: BoxDecoration(
-                    color: _getNotificationColor(notification.type)
-                        .withOpacity(0.1),
+                    color: _getNotificationColor(notification.type).withOpacity(0.15),
                     shape: BoxShape.circle,
                   ),
                   child: Icon(
@@ -177,36 +207,44 @@ class NotificationsScreen extends StatelessWidget {
                               notification.title,
                               style: TextStyle(
                                 fontWeight: notification.isRead
-                                    ? FontWeight.normal
+                                    ? FontWeight.w600
                                     : FontWeight.bold,
                                 fontSize: 16,
+                                color: isDark ? Colors.white : Colors.black87,
                               ),
                             ),
                           ),
                           if (!notification.isRead)
                             Container(
-                              width: 8,
-                              height: 8,
+                              width: 10,
+                              height: 10,
                               decoration: BoxDecoration(
                                 color: Theme.of(context).colorScheme.primary,
                                 shape: BoxShape.circle,
+                                boxShadow: [
+                                  BoxShadow(
+                                    color: Theme.of(context).colorScheme.primary.withOpacity(0.5),
+                                    blurRadius: 8,
+                                  ),
+                                ],
                               ),
                             ),
                         ],
                       ),
-                      const SizedBox(height: 4),
+                      const SizedBox(height: 6),
                       Text(
                         notification.body,
                         style: TextStyle(
-                          color: Colors.grey[700],
+                          color: isDark ? Colors.grey[400] : Colors.grey[700],
                           fontSize: 14,
+                          height: 1.4,
                         ),
                       ),
-                      const SizedBox(height: 8),
+                      const SizedBox(height: 10),
                       Text(
                         _formatTime(notification.createdAt),
                         style: TextStyle(
-                          color: Colors.grey[500],
+                          color: isDark ? Colors.grey[600] : Colors.grey[500],
                           fontSize: 12,
                         ),
                       ),
@@ -267,36 +305,46 @@ class NotificationsScreen extends StatelessWidget {
   }
 
   void _handleNotificationTap(BuildContext context, app_models.AppNotification notification) {
-    // Navigate based on notification type and data
-    // For now, just show a message
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text('Opened: ${notification.title}'),
         duration: const Duration(seconds: 1),
+        backgroundColor: Theme.of(context).colorScheme.primary,
       ),
     );
   }
 
   void _showClearDialog(BuildContext context, NotificationProvider provider) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    
     showDialog(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Clear All Notifications'),
-        content: const Text(
+        backgroundColor: isDark ? const Color(0xFF1E1E1E) : Colors.white,
+        title: Text(
+          'Clear All Notifications',
+          style: TextStyle(color: isDark ? Colors.white : Colors.black87),
+        ),
+        content: Text(
           'Are you sure you want to clear all notifications? This action cannot be undone.',
+          style: TextStyle(color: isDark ? Colors.grey[400] : Colors.grey[700]),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context),
-            child: const Text('Cancel'),
+            child: Text(
+              'Cancel',
+              style: TextStyle(color: isDark ? Colors.grey[400] : Colors.grey[600]),
+            ),
           ),
           ElevatedButton(
             onPressed: () {
               provider.clearAll();
               Navigator.pop(context);
               ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(
-                  content: Text('All notifications cleared'),
+                SnackBar(
+                  content: const Text('All notifications cleared'),
+                  backgroundColor: isDark ? const Color(0xFF2A2A2A) : Colors.grey[800],
                 ),
               );
             },

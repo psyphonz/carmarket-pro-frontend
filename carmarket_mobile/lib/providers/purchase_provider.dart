@@ -7,7 +7,7 @@ import '../config/constants.dart';
 class PurchaseProvider with ChangeNotifier {
   final ApiService _apiService = ApiService();
   
-  List<Purchase> _purchases = [];
+  final List<Purchase> _purchases = [];
   bool _isLoading = false;
   String? _error;
   Purchase? _currentPurchase;
